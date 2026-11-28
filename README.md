@@ -29,6 +29,8 @@ a new row is placed. Make sure that the game over screen is triggered when the r
 0.
 9. Have a panel above the top row that displays a preview of the next row of bubbles that will
 appear.
+
+
 Hard Features
 Hard features require more substantial changes to your code. This may be due to significant changes
 to existing code or adding a significant amount of new code. The hard features below are numbered so
