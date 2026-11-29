@@ -24,6 +24,8 @@ held_count : .word 0 #no current bubble held
 key_count : .word 0 # count for pushing
 row_count: .word 0 #hard feature 8 
 num_colors: .word 4 #hard feature 8
+last_row_time:	.word 0 
+row_interval:	.word 5000 #timer
 color_table: ###added colour variables
     .word 0x000000
     .word 0xff0000
