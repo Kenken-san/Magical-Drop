@@ -181,6 +181,10 @@ main:
         addi $t6, $t6, -1
         bne $t6, $t8, reset_raw
         
+        #initializing timer
+        li $v0, 30
+        syscall
+        sw $a0, last_row_time
     
 
 game_loop:
@@ -457,12 +461,24 @@ grab_same_color:
 	# 2b. Update locations (capsules)
     update_position:
         sw $t5, player_col
-        lw  $t6, key_count
-        bge $t6, 10, advance_row
-        j   Draw_the_screen
+        li   $v0, 30
+        syscall
+    
+        lw   $t6, last_row_time
+        subu $t7, $a0, $t6 #counting
+    
+        lw   $t8, row_interval
+        bgeu $t7, $t8, advance_row 
+    
+        j Draw_the_screen
+        
     ### need to modify    
     advance_row:
         sw  $zero, key_count # initialize counter
+        
+        li $v0, 30
+        syscall
+        sw $a0, last_row_time
         ###counting number of row
         lw   $t0, row_count
         addi $t0, $t0, 1
