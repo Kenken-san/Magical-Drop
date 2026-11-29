@@ -26,6 +26,11 @@ row_count: .word 0 #hard feature 8
 num_colors: .word 4 #hard feature 8
 last_row_time:	.word 0 
 row_interval:	.word 5000 #timer
+difficulty_prompt:
+    .asciiz "Select difficulty:\n1. Easy\n2. Medium\n3. Hard\nEnter 1, 2 or 3: "
+
+.align 2
+
 color_table: ###added colour variables
     .word 0x000000
     .word 0xff0000
@@ -62,10 +67,36 @@ player_movement:
 
     # Run the game.
 main:
-    # Initialize the game
-    # Frame
-    lw $t0, ADDR_DSPL # $ t0 = base address f o r d i s p l a y
-    li $t1 , 0x00808080  # $ t1 = grey
+
+    li $v0, 4
+    la $a0, difficulty_prompt
+    syscall
+
+    li $v0, 5
+    syscall
+
+    beq $v0, 1, difficulty_easy
+    beq $v0, 2, difficulty_medium
+    beq $v0, 3, difficulty_hard
+    j main
+    
+    difficulty_easy:
+        li $t0, 10000
+        j set_difficulty
+    
+    difficulty_medium:
+        li $t0, 5000
+        j set_difficulty
+    
+    difficulty_hard:
+        li $t0, 3000
+    
+    set_difficulty:
+        sw $t0, row_interval
+        # Initialize the game
+        # Frame
+        lw $t0, ADDR_DSPL # $ t0 = base address f o r d i s p l a y
+        li $t1 , 0x00808080  # $ t1 = grey
     
     sw $t1 , 0( $t0 )  # paint the 1st unit white
     sw $t1 , 4( $t0 ) 
