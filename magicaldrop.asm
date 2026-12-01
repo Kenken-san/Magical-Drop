@@ -22,23 +22,15 @@ bubble_grid : .space 392 # (7x14)x4(byte)
 held_color : .word 0 # no current held color
 held_count : .word 0 #no current bubble held
 key_count : .word 0 # count for pushing
-row_count: .word 0 #hard feature 8 
-num_colors: .word 4 #hard feature 8
-last_row_time:	.word 0 
-row_interval:	.word 5000 #timer
-difficulty_prompt:
-    .asciiz "Select difficulty:\n1. Easy\n2. Medium\n3. Hard\nEnter 1, 2 or 3: "
-
-.align 2
-
+last_time: .word 0 # last advance time
+advance_interval_time: .word 8000 # time before 2 advance
+advance_count: .word 0 #record the count of advance
 color_table: ###added colour variables
     .word 0x000000
     .word 0xff0000
     .word 0x00ff00
     .word 0x0000ff
     .word 0xffff00
-    .word 0xff00ff  # new color: Magenta
-    .word 0x00ffff  # new color: Cyan
 ##############################################################################
 # Immutable Data
 ##############################################################################
@@ -67,36 +59,10 @@ player_movement:
 
     # Run the game.
 main:
-
-    li $v0, 4
-    la $a0, difficulty_prompt
-    syscall
-
-    li $v0, 5
-    syscall
-
-    beq $v0, 1, difficulty_easy
-    beq $v0, 2, difficulty_medium
-    beq $v0, 3, difficulty_hard
-    j main
-    
-    difficulty_easy:
-        li $t0, 10000
-        j set_difficulty
-    
-    difficulty_medium:
-        li $t0, 5000
-        j set_difficulty
-    
-    difficulty_hard:
-        li $t0, 3000
-    
-    set_difficulty:
-        sw $t0, row_interval
-        # Initialize the game
-        # Frame
-        lw $t0, ADDR_DSPL # $ t0 = base address f o r d i s p l a y
-        li $t1 , 0x00808080  # $ t1 = grey
+    # Initialize the game
+    # Frame
+    lw $t0, ADDR_DSPL # $ t0 = base address f o r d i s p l a y
+    li $t1 , 0x00808080  # $ t1 = grey
     
     sw $t1 , 0( $t0 )  # paint the 1st unit white
     sw $t1 , 4( $t0 ) 
@@ -212,15 +178,15 @@ main:
         addi $t6, $t6, -1
         bne $t6, $t8, reset_raw
         
-        #initializing timer
-        li $v0, 30
-        syscall
-        sw $a0, last_row_time
     
+    li $v0 , 30
+    syscall
+    sw $a0, last_time #recording time before started
 
 game_loop:
 
     sw $zero, player_movement
+    
     
     # 1a. Check if key has been 
     lw $t0 , keyboard_address # $ t0 = base address f o r keyboard
@@ -492,46 +458,53 @@ grab_same_color:
 	# 2b. Update locations (capsules)
     update_position:
         sw $t5, player_col
-        li   $v0, 30
-        syscall
-    
-        lw   $t6, last_row_time
-        subu $t7, $a0, $t6 #counting
-    
-        lw   $t8, row_interval
-        bgeu $t7, $t8, advance_row 
-    
-        j Draw_the_screen
         
+        lw  $t6, key_count
+        bge $t6, 10, advance_row
+        
+        li $v0 , 30
+        syscall
+        
+        lw   $t6, last_time
+        subu $t7, $a0, $t6
+        
+        lw $t6, advance_interval_time
+        bgeu $t7, $t6, advance_row 
+        
+        j   Draw_the_screen
     ### need to modify    
     advance_row:
         sw  $zero, key_count # initialize counter
-        
         li $v0, 30
         syscall
-        sw $a0, last_row_time
-        ###counting number of row
-        lw   $t0, row_count
-        addi $t0, $t0, 1
-        sw   $t0, row_count
-    
-        beq  $t0, 3, add_color_5
-        beq  $t0, 6, add_color_6
-        j    continue_advance_row
+        sw $a0, last_time
         
-    add_color_5:
-        li $t1, 5
-        sw $t1, num_colors
-        j continue_advance_row
-    
-    add_color_6:
-        li $t1, 6
-        sw $t1, num_colors
-     
-    continue_advance_row:
-        la $t0, bubble_grid
+        lw   $t0, advance_count
+        addi $t0, $t0, 1    #recording current advanced line
+        
+        li   $t1, 3
+        bne  $t0, $t1, save_advance_count
+        
+        li   $t0, 0
+        lw   $t2, advance_interval_time
+        addi $t2, $t2, -500
+        
+        li   $t3, 2000
+        bge  $t2, $t3, save_interval
+        move $t2, $t3
+        
+    save_interval:
+        sw $t2, advance_interval_time
+        
+    save_advance_count:
+        sw $t0, advance_count
+        
+        la   $t0, bubble_grid
         addi $t0, $t0, 336
-        li $t1, 7
+        li   $t1, 7
+
+        
+
     
     check_losing_row: #Copy down existing bubbles
         lw $t2, 0($t0)
@@ -557,7 +530,7 @@ grab_same_color:
     new_top_row:
         li   $v0, 42
         li   $a0, 0
-        lw $a1, num_colors ###changed for hard feature 8
+        li   $a1, 4
         syscall
         ###
         addi $a0, $a0, 1
