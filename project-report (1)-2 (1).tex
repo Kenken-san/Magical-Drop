@@ -1,0 +1,207 @@
+\documentclass{article}
+
+%% Page Margins %%
+\usepackage{geometry}
+\geometry{
+    top = 0.75in,
+    bottom = 0.75in,
+    right = 0.75in,
+    left = 0.75in,
+}
+
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{parskip}
+
+\title{Assembly Project: Dr Mario}
+
+\author{Yidan Xu & Kentaro Taniguchi}
+
+\begin{document}
+\maketitle
+
+\section{Instruction and Summary}
+
+\begin{enumerate}
+
+    \item Which milestones were implemented? 
+    % TODO: List the milestone(s) and in the case of 
+    %       Milestones 4 & 5, list what features you 
+    %       implemented, sorted into easy and hard 
+    %       categories.
+milestone 1 - 5
+
+    \item How to view the game:
+    % TODO: specify the pixes/unit, width and height of 
+    %       your game, etc.  NOTE: list these details in
+    %       the header of your breakout.asm file too!
+    
+    \begin{enumerate}
+
+    \item Open MagicalDrop.asm in Saturn.
+    \item Configure the Bitmap Display as follows:
+    \item Unit width: 8 pixels
+    \item Unit height: 8 pixels
+    \item Display width: 72 pixels
+    \item Display height: 192 pixels
+
+    New rows appear automatically based on the selected difficulty.
+The game ends when row advancement would push
+a bubble into the player's row.
+
+
+    \end{enumerate}
+
+    
+
+\begin{figure}[ht!]
+    \centering
+    % \includegraphics[width=0.3\textwidth]{name.png}
+    \caption{caption}
+    \label{Instructions}
+\end{figure}
+
+\item Game Summary:
+% TODO: Tell us a little about your game.
+\begin{itemize}
+\begin{itemize}
+    \item Select the difficulty on console. (1=easy, 2=medium, 3=hard)
+    \item A: Move left.
+    \item D: Move right.
+    \item S: Grab same-coloured bubbles.
+    \item W: Throw collected bubbles upward.
+    \item Q: Quit the game.
+\end{itemize}
+
+\end{itemize}
+
+    
+\end{enumerate}
+
+\section{Attribution Table}
+% TODO: If you worked in partners, tell us who was 
+%       responsible for which features. Some reweighting 
+%       might be possible in cases where one group member
+%       deserves extra credit for the work they put in.
+
+\begin{center}
+\begin{tabular}{|| c | c ||}
+\hline
+ Student 1 (Yidan 1011486250) &  Student 2 (Kentaro 1009816371) \\ 
+ \hline
+Initialization including drawing background, first 4 rows of bubbles and  player's character & Vertical match detection and removal\\
+ \hline
+ "a" and "d" keys' function and ensuring that the player moves within the limited range & Bubble throwing\\
+ \hline
+ "s" key function & Full-grid rendering and colour lookup table\\ 
+ \hline
+ game over exam & Fixed some bugs in milestone2 (moving actions)\\ 
+ \hline
+ Easy Feature 1, 2 & Easy Feature 1,3,5\\ 
+ \hline
+ Hard Feature 4 & Hard Feature 3, 8\\   
+ \hline
+\end{tabular}
+\end{center}
+
+% TODO: Fill out the remainder of the document as you see 
+%       fit, including as much detail as you think 
+%       necessary to better understand your code. 
+%       You can add extra sections and subsections to 
+%       help us understand why you deserve marks for 
+%       features that were more challenging than they
+%       might initially seem.
+\section{Implementation Details}
+
+\subsection{Initialization}
+The border was drawn manually, and the initial player's character was placed right in the middle of the last column. Randomly assign different colors to the coordinates of the first four rows of cells through random numbers.
+
+\subsection{Character control}
+The game loop constantly checks the keyboard. After the key is detected: 
+-a: Try moving to the left. 
+-d: Try moving to the right. 
+-s: Try to catch the bubbles. 
+-w: Try launching the bubbles in your hand. 
+-q: End the program.
+playerCol is defined for recording player's current, so we can always check whether it is remained in limited position.
+
+\subsection{Dropping rules}
+I defined a variable bubbleGrid to save color for each bubble. The colors generated during initialization was recorded. I used keycount to record operations, it starts to move down per 10 operations including moving, grabbing and shooting bubbles.
+Each time the movement is triggered, the program will: 1. Check whether the bubble is about to reach the bottom. 2. Move the existing bubble down by one row. 3. Generate a row of randomly colored bubbles at the top. 4. Redraw the picture.
+
+
+
+\subsection{Bubble Throwing}
+
+When W key is pressed, the program checks whether 
+the player is holding any bubbles. It searches the 
+current column from top to bottom.
+
+The collected bubbles are placed directly below that 
+cell if sufficient space is available. 
+
+After a successful throw, held\_count and held\_color 
+are reset to zero, and the matching function is called.
+
+\subsection{Vertical Match Detection}
+
+After a successful throw, the program scans the 
+player's current column from top to bottom.
+
+Since each row contains seven cells and each cell 
+occupies four bytes, vertically adjacent cells are 
+28 bytes apart in memory.
+
+The program compares three consecutive cells using 
+offsets of 0, 28, and 56 bytes. If all three cells 
+contain the same non-zero colour ID, the program 
+removes all consecutive bubbles of that colour and 
+set their values to zero.
+
+\subsection{Row Advancement}
+
+The program checks a key\_count variable to track 
+player actions. When the counter becomes ten, the 
+row advancement is triggered.
+
+Existing bubbles are shifted 28 bytes below from the original address
+
+Seven new randomly coloured bubbles are generated 
+by syscall 42 and put in the top row.
+
+\subsection{Gravity (Hard Feature 3)}
+After matching, apply\_gravity moves unsupported bubbles upward in the player's current column. A read pointer scans the column, while a write
+pointer determines where each bubble should be moved.
+This removes empty spaces while preserving the
+original order of the bubbles.
+
+\subsection{Additional Bubble Colours (Hard Feature 8)}
+The colors of Magenta and Cyan are added to the colour table.
+They will appear after thrird and sixth row
+advances, respectively.
+The row\_count variable tracks row advancements,
+while num\_colors determines the range of random
+colour generation.
+
+\subsection{Timer-based Row Advancement (Easy Feature 1)}
+Syscall 30 is used to obtain the current time.
+The program calculates the elapsed time using
+last\_row\_time.
+When the elapsed time reaches row\_interval,
+a new row is generated and the timer is reset.
+
+\subsection{Difficulty Selection (Easy Feature 3)}
+
+Before starting the game, the player selects
+a difficulty level on console.
+
+\begin{itemize}
+    \item Easy: 10 seconds
+    \item Medium: 5 seconds
+    \item Hard: 3 seconds
+\end{itemize}
+
+The selected interval is stored in row\_interval
+to control the row advancement rate.
+\end{document}
+
