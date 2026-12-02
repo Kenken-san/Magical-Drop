@@ -202,8 +202,67 @@ game_loop:
         beq $t1 , 0x73 , grab_bubble
         beq $t1, 0x77, throw_bubble
         beq $t1 , 0x71 , respond_to_Q 
+        beq $t1, 0x70, pause_game #p
         j update_game
         
+    pause_game:
+        li $v0, 30
+        syscall
+        sw $a0, pause_start_time #record starting time
+        
+        lw $t0, ADDR_DSPL
+        addi $t0, $t0, 660 
+        la $t1, pause_pixels
+        li $t2, 5 
+        li $t3, 0x00ffffff   # white pause message
+        
+    draw_pause_symbol:
+        lw $t4, 0($t0)
+        sw $t4, 0($t1)
+        sw $t3, 0($t0)
+        lw $t4, 8($t0)
+        sw $t4, 4($t1)
+        sw $t3, 8($t0)
+        addi $t0, $t0, 36 
+        addi $t1, $t1, 8 #saved position
+        addi $t2, $t2, -1
+        bne $t2, $zero, draw_pause_symbol 
+
+    pause_wait:
+        lw $t0, keyboard_address
+        lw $t1, 0($t0)
+        beq $t1, $zero, pause_wait
+        lw $t2, 4($t0)
+        beq $t2, 0x70, resume_game
+        beq $t2, 0x71, respond_to_Q 
+        j pause_wait
+
+    resume_game:
+        li $v0, 30
+        syscall
+        lw $t0, pause_start_time
+        subu $t1, $a0, $t0 #count paused time
+        lw $t2, last_row_time
+        addu $t2, $t2, $t1
+        sw $t2, last_row_time #delete paused time
+        lw $t0, ADDR_DSPL
+        addi $t0, $t0, 660
+        la $t1, pause_pixels
+        li $t2, 5 #recover image
+        
+    restore_pause_pixels:
+        lw $t3, 0($t1)
+        sw $t3, 0($t0)
+        lw $t3, 4($t1)
+        sw $t3, 8($t0)
+        addi $t0, $t0, 36
+        addi $t1, $t1, 8
+        addi $t2, $t2, -1
+        bne $t2, $zero, restore_pause_pixels
+
+        j game_loop
+
+
     move_left:
         li $t2, -1
         sw $t2, player_movement
@@ -382,6 +441,8 @@ grab_same_color:
         bne $t4, $t5, next_match_row #compare
         bne $t4, $t6, next_match_row
         
+        beq $t4, 5, clear_purple_column #check for purple
+        
         li $v0, 31
         li $a0, 84
         li $a1, 250
@@ -409,6 +470,19 @@ grab_same_color:
         addi $t2, $t2, 1
         blt  $t2, 12, match_row_loop
     
+        jr $ra
+        
+    clear_purple_column:
+        sll  $t2, $t1, 2
+        add  $t3, $t0, $t2
+        li   $t4, 14  
+        
+    clear_purple_loop:
+        sw   $zero, 0($t3)
+        addi $t3, $t3, 28
+        addi $t4, $t4, -1
+        bne  $t4, $zero, clear_purple_loop
+        
         jr $ra
     
     ###hard feature 3
@@ -526,6 +600,7 @@ grab_same_color:
         bne  $t1, $zero, shift_bubbles
         la   $t0, bubble_grid
         li   $t1, 7
+        li   $t3, 0 #start from 0
         
     new_top_row:
         li   $v0, 42
@@ -533,18 +608,95 @@ grab_same_color:
         li   $a1, 4
         syscall
         ###
-        addi $a0, $a0, 1
-        sw   $a0, 0($t0)
+        addi $t4, $a0, 1 #potential color
+        
+        lw $t5, 28($t0)
+        lw $t6, 56($t0) #check 2 bubbles
+        
+        #if same
+        bne $t4, $t5, check_horizontal
+        beq $t4, $t6, new_top_row
+        
+    check_horizontal:
+        blt $t3, 2, save_new_bubble
+        lw $t5, -4($t0)
+        lw $t6, -8($t0)
+        
+        bne $t4, $t5, save_new_bubble
+        beq $t4, $t6, new_top_row
+        
+    save_new_bubble:
+        sw   $t4, 0($t0)
 
         addi $t0, $t0, 4  
         addi $t1, $t1, -1
+        addi $t3, $t3, 1
         bne  $t1, $zero, new_top_row
         
         j Draw_the_screen
         
     game_over:
-        li $v0, 10
-        syscall 
+        lw $t0, ADDR_DSPL
+        li $t1, 216
+        
+    game_over_clear:
+        sw $zero, 0($t0) #all black
+        addi $t0, $t0, 4
+        addi $t1, $t1, -1
+        bne $t1, $zero, game_over_clear
+        
+        lw $t0, ADDR_DSPL
+        li $t1, 0x00ff0000  #red
+        
+        addi $t2, $t0, 76
+        addi $t3, $t0, 100
+        li   $t4, 7
+        
+    draw_game_over_x:
+        sw $t1, 0($t2)
+        sw $t1, 0($t3)
+        addi $t2, $t2, 40
+        addi $t3, $t3, 32
+        addi $t4, $t4, -1
+        bne $t4, $zero, draw_game_over_x
+        
+        li $t1, 0x00ffffff #white
+        sw $t1, 416($t0)
+        sw $t1, 456($t0)
+        sw $t1, 472($t0)
+        sw $t1, 476($t0)
+        sw $t1, 480($t0)
+        sw $t1, 484($t0)
+        sw $t1, 488($t0)
+        sw $t1, 492($t0)
+        sw $t1, 496($t0)
+        sw $t1, 528($t0)
+        sw $t1, 560($t0)
+        #->
+        sw $t1, 624($t0)
+        sw $t1, 628($t0)
+        sw $t1, 632($t0)
+        sw $t1, 660($t0)
+        sw $t1, 668($t0)
+        sw $t1, 696($t0)
+        sw $t1, 700($t0)
+        sw $t1, 704($t0)
+        sw $t1, 732($t0)
+        sw $t1, 736($t0)
+        sw $t1, 768($t0)
+        sw $t1, 776($t0)
+        #R
+        
+    game_over_wait:
+        lw $t0, keyboard_address
+        lw $t1, 0($t0)
+        beq $t1, $zero, game_over_wait  #wait for enter
+        
+        lw   $t2, 4($t0)
+        beq  $t2, 0x72, main #r
+        beq  $t2, 0x71, respond_to_Q #q
+        
+        j game_over_wait
     
     
     ###initialize   
